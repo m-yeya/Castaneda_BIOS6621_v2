@@ -647,4 +647,11 @@ summary(df$gender)
 ```
 
 
+```{r}
+anyDuplicated(df_final$ResearchID) == 0   # TRUE means no duplicated ResearchID
+
+anyDuplicated(df$ResearchID) == 0   # TRUE means no duplicated ResearchID
+```
+
+
 
