@@ -39,27 +39,9 @@ Project title: Exploration of the Gender and Ethnicity Bias in Standardized Pati
 Submitted to: Dr. Guth (i.e., Dr. Camille Hochheimer)\
 Report prepared by: Mirella Castaneda\
 Date: `r format(Sys.time(), '%d %B, %Y')`\
-Updates:
+Updates: Created appendix with data checking
 
-
-
-# Introduction
-
-Providing an equitable educational environment is important for allowing all students to learn and demonstrate their skills effectively. However, students from racial and ethnic groups underrepresented in medicine (URiM) may face inequities in the assessment of their clinical skills.For this study, URiM is defined as students with any reported identification of American Indian/Alaska Native, Hispanic, Vietnamese, Black/African American, and Native Hawaiian. Previous research has reported differences in USMLE scores and clerkship grades between URiM and non-URiM students.
-
-The primary aim of this study is to explore the presence of differences in the assessment of clinical skills in objective structured clinical skills examinations (OSCEs) between URiM students and non-URiM students at the University of Colorado School of Medicine class of 2020. 
-
-# Methods
-
-## Study Design
-This is an exploratory cross-sectional study that will use existing data gathered from the 2020 graduating class of the University of Colorado School of Medicine. Student demographic information, OSCE scores collected across multiple semesters, and associated educational records have been compiled to evaluate potential assessment disparities.
-
-## Data
-Data were obtained from multiple institutional databases at the School of Medicine and merged using unique student identification numbers into an analytic dataset provided by the investigator (N = 199 students across 52 variables). Primary outcomes focus on continuous pre-clerkship OSCE domain scores, alongside additional continuous academic measures including USMLE Step 1 and Step 2 scores. Key categorical variables include URM status (binary classification), recorded gender, course grades, and final clerkship grades (Fail, Pass, High Pass, Honors, and Pass with remediation). During data review, 39 students missing all OSCE scores and 6 students with missing or declined race/ethnicity data (which precluded URM classification) were excluded, yielding a final analytical sample of N = 154 students.
-
-
-
-```{r}
+```{r data-management}
 
 analysisdf <- read_csv("../DataRaw/BIOS6621_Guth_data.csv")
 
@@ -92,37 +74,7 @@ df_xyz <- analysisdf |>
 
 ```
 
-
-<details>
-<summary>Click to expand: Overall Table Summary Check Before Data Manipulation</summary>
-
-```{r, echo=FALSE}
-#----Overall Table Summary-------###
-tbl_summary(analysisdf)
-#tbl_summary(usmle_scores_prep)
-
-#df |> select(all_of(ordered_osce), STEP1_ExamScore, STEP2CK_ExamScore) |> summary()
-
-#extra summary tables for fun!
-#summary(clinical_table)
-#summary(course_grades)
-```
-
-</details>
-
-
-## Statistical Methods
-
-For each student, available pre-clerkship OSCE scores will be averaged across cases and semesters separately for Communication, Physical Examination, Medical Documentation, and Oral Presentation. Students missing all OSCE scores will be excluded from the analyses. Students missing only one component will have their averages calculated using available data; those missing more than one score will be flagged for review.
-
-To evaluate whether OSCE scores differ significantly between URM and non-URM students (focusing on the primary outcomes of Physical Examination and Communication scores), mean scores will be compared using two-sample t-tests, and non-parametric Wilcoxon Rank-Sum tests will be performed to accommodate potential score skewness and smaller subgroup sizes. 
-
-The main analysis includes all students with available OSCE data. A sensitivity analysis will repeat the primary comparisons after excluding students flagged for review. 
-
-
-
-
-```{r}
+```{r var-creation}
 # Each composite is the mean of the available scores across all cases and semesters (BodySys, Bates, Ramos, Payne, Hyde, Snelling).
 comm_vars   <- ordered_osce[grepl("Comm",     ordered_osce)]
 phys_vars   <- ordered_osce[grepl("PhysExam", ordered_osce)]
@@ -135,17 +87,32 @@ df_final <- df_xyz |>
     Phys_mean   = rowMeans(across(all_of(phys_vars)),   na.rm = TRUE),
     MedDoc_mean = rowMeans(across(all_of(meddoc_vars)), na.rm = TRUE),
     Oral_mean   = rowMeans(across(all_of(oral_vars)),   na.rm = TRUE),
-
+    
     Comm_n_miss = rowSums(is.na(across(all_of(comm_vars)))),
-    Phys_n_miss = rowSums(is.na(across(all_of(phys_vars))))
-  ) |>
-  # rowMeans gives NaN when every score in a component is missing -> set to NA
-  mutate(across(ends_with("_mean"), ~ ifelse(is.nan(.x), NA, .x)))
-
+    Phys_n_miss = rowSums(is.na(across(all_of(phys_vars)))),
+    
+    across(ends_with("_mean"), ~ ifelse(is.nan(.x), NA, .x)),
+    
+    flag_review = Comm_n_miss > 1 | Phys_n_miss > 1)
 
 ```
 
- 
+# Introduction
+
+Providing an equitable educational environment is important for allowing all students to learn and demonstrate their skills effectively. However, students from racial and ethnic groups underrepresented in medicine (URiM) may face inequities in the assessment of their clinical skills.For this study, URiM is defined as students with any reported identification of American Indian/Alaska Native, Hispanic, Vietnamese, Black/African American, and Native Hawaiian. Previous research has reported differences in USMLE scores and clerkship grades between URiM and non-URiM students.
+
+The primary aim of this study is to explore the presence of differences in the assessment of clinical skills in objective structured clinical skills examinations (OSCEs) between URiM students and non-URiM students at the University of Colorado School of Medicine class of 2020. 
+
+# Methods
+
+## Study Design
+This is an exploratory cross-sectional study that will use existing data gathered from the 2020 graduating class of the University of Colorado School of Medicine. Student demographic information, OSCE scores collected across multiple semesters, and associated educational records have been compiled to evaluate potential assessment disparities.
+
+## Data
+Data were obtained from multiple institutional databases at the School of Medicine and merged using unique student identification numbers into an analytic dataset provided by the investigator. Primary outcomes focus on continuous pre-clerkship OSCE domain scores, alongside additional continuous academic measures including USMLE Step 1 and Step 2 scores. Key categorical variables include URM status (binary classification), recorded gender, course grades, and final clerkship grades (Fail, Pass, High Pass, Honors, and Pass with remediation). 
+
+For each student, available pre-clerkship OSCE scores will be averaged across cases and semesters separately for Communication, Physical Examination, Medical Documentation, and Oral Presentation. Students missing all OSCE scores will be excluded from the analyses. Students missing only one component will have their averages calculated using available data; those missing more than one score will be flagged for review.
+
 ```{r, echo=FALSE}
 
 # PART A: Missingness code from the data check (uchanged)
@@ -154,68 +121,41 @@ df_final <- df_xyz |>
 miss_tbl <- df_xyz %>%
   select(URM, all_of(ordered_osce)) %>%
   summarise(across(-URM, list(n_miss = ~sum(is.na(.x)),
-                                  pct_miss = ~round(mean(is.na(.x)) * 100, 1)))) %>%
+                              pct_miss = ~round(mean(is.na(.x)) * 100, 1)))) %>%
   pivot_longer(everything(), names_to = c("variable", ".value"),
                names_pattern = "(.*)_(n_miss|pct_miss)") %>%
   mutate(variable = factor(variable, levels = c(ordered_osce, "STEP1_ExamScore", "STEP2CK_ExamScore"))) %>%
   arrange(variable)
- 
-miss_tbl
+
+kable(miss_tbl) ## Clean up this table. Using kable() is a start, but in general tables in the final report should have labels instead of variable names if possible. All tables should be numbered so they can be referenced in the text.
 ```
- 
-This table above summarizes the missing data analysis, showing the count (n_miss) and percentage (pct_miss) of missing values for various OSCE component scores and exam metrics. Across the listed variables, missingness ranges from `r min(miss_tbl$n_miss)` to `r max(miss_tbl$n_miss)` observations, representing roughly `r min(miss_tbl$pct_miss)`% to `r max(miss_tbl$pct_miss)`% of the dataset.
- 
+
+Table 1 summarizes the missing data for each component of every individual OSCE case in the final analysis dataset, showing the count and percentage of missing values for various OSCE component scores and exam metrics. Across the listed variables, missingness ranges from `r min(miss_tbl$n_miss)` to `r max(miss_tbl$n_miss)` observations, representing roughly `r min(miss_tbl$pct_miss)`% to `r max(miss_tbl$pct_miss)`% of the dataset.
+
 ```{r, echo=FALSE}
 #Checking OSCE missingness per cases(rows) to figure out if there's anything weird or that we have to change
 # ---- 1. Number of missing OSCE scores per student ----
 osce_missing <- df_xyz %>%
   mutate(n_osce_miss = rowSums(is.na(across(all_of(ordered_osce)))),
          pct_osce_miss = round(n_osce_miss / length(ordered_osce) * 100, 1))
- 
+
 all_n_osce_missing <- osce_missing %>% count(n_osce_miss) %>% mutate(pct = round(n / sum(n) * 100, 1))
- 
-all_n_osce_missing
-```
- 
-This table above evaluates missing OSCE scores at the student level, showing that the majority of students `r max(all_n_osce_missing$n[all_n_osce_missing$n_osce_miss == 0])` students, or (`r max(all_n_osce_missing$pct[all_n_osce_missing$n_osce_miss == 0])`%) have complete data with zero missing scores. Across the remaining students, missing OSCE counts range from `r min(all_n_osce_missing$n_osce_miss[all_n_osce_missing$n_osce_miss > 0])` to `r max(all_n_osce_missing$n_osce_miss)` missing items.
- 
-<details>
-<summary>Click to expand: Closer look at the individuals that are missing 2, 3, 6, 7, and 10 OSCE scores </summary>
- 
-```{r}
-# Closer look at the individuals that are missing 2, 3, 6, 7, and 10 OSCE scores
 
-osce_missing %>%
-  filter(n_osce_miss %in% c(2, 3, 6, 7, 10)) %>%
-  select(ResearchID, URM, n_osce_miss, all_of(ordered_osce)) %>%
-  arrange(desc(n_osce_miss)) %>%
-  kable() %>%
-  kableExtra::kable_styling(font_size = 11) %>%
-  kableExtra::scroll_box(width = "100%")
+all_n_osce_missing #same here, make sure you clean this up if you plan to include it, title and number it
 ```
 
-</details> 
+Table 2 evaluates missing OSCE scores at the student level, showing that the majority of the `r max(all_n_osce_missing$n[all_n_osce_missing$n_osce_miss == 0])` students, or (`r max(all_n_osce_missing$pct[all_n_osce_missing$n_osce_miss == 0])`%) have complete data with zero missing scores. Across the remaining students, missing OSCE counts range from `r min(all_n_osce_missing$n_osce_miss[all_n_osce_missing$n_osce_miss > 0])` to `r max(all_n_osce_missing$n_osce_miss)` missing items.
+
+
+## Statistical Methods
+
+To evaluate whether OSCE scores differ significantly between URM and non-URM students (focusing on the primary outcomes of Physical Examination and Communication scores<!-- this kind of came out of nowhere, because up to this point you have been talking about all the scores. Why just these two? This should go in the introduction-->), mean scores will be compared using two-sample t-tests, and non-parametric Wilcoxon Rank-Sum tests will be performed to accommodate potential score skewness and smaller subgroup sizes. <!-- why both tests? What if you instead evaluate whether you think the non-parametric is necessary? If you choose non-parametric, should means be the appropriate summary measure? --> P-values are unadjusted for multiple comparisons. The mean difference of URM minus Non-URM is reported with a 95% confidence interval.
+
+The main analysis includes all students with available OSCE data. A sensitivity analysis will repeat the primary comparisons after excluding students flagged for review. 
 
 # Results
 
-## Students flagged for review
-
-Students missing more than one score in Communication or Physical Examination were flagged for review.
-
-```{r}
-df_final <- df_final |>
-  mutate(flag_review = Comm_n_miss > 1 | Phys_n_miss > 1)
-
-#df_final |> count(flag_review, URM)
-
-df_final |>
-  filter(flag_review) |>
-  select(ResearchID, URM, Comm_n_miss, Phys_n_miss, Comm_mean, Phys_mean) |>
-  kable() |>
-  kableExtra::kable_styling(font_size = 11)
-```
-
-A total of `r sum(df_final$flag_review)` students (all in the group shown above) were flagged. They were kept in the main analysis and removed in the sensitivity analysis.
+The original dataset included 199 students across 52 variables<!--fix to inline -->. During data review, 39 students missing all OSCE scores and 6 students with missing or declined race/ethnicity data (which precluded URM classification) were excluded, yielding a final analytical sample of N = 154 students<!--fix to inline-->. Student characteristics are summarized in Table 3. <!--anything you want to point out about the student characteristics? What about a summary of Figure 1? That should go here-->
 
 ```{r}
 # Gender is still coded M/F/D in df_final, so label it first
@@ -245,14 +185,18 @@ table1_df |>
     missing_text = "Missing"
   ) |>
   add_overall() |>
-  bold_labels()
+  bold_labels() |> 
+  modify_caption(paste0("Table 3: Baseline characteristics, USMLE scores, and composite pre-clerkship OSCE scores of the analytic sample (N =", nrow(df_final),"), overall and stratified by URM status. Continuous variables are presented as mean (SD) and median [Q1, Q3]; categorical variables as n (%)."))
 ```
 
-Table 1: Baseline characteristics, USMLE scores, and composite pre-clerkship OSCE scores of the analytic sample (N = `r nrow(df_final)`), overall and stratified by URM status. Continuous variables are presented as mean (SD) and median [Q1, Q3]; categorical variables as n (%).
+
 
 ## Descriptive summary of OSCE composite scores
 
-```{r}
+
+```{r,include=FALSE}
+## how is this different from the information in Table 3? I would drop this
+
 df_final |>
   select(URM, Comm_mean, Phys_mean, MedDoc_mean, Oral_mean) |>
   tbl_summary(
@@ -281,26 +225,23 @@ df_final |>
   geom_jitter(width = 0.15, alpha = 0.4, size = 1) +
   facet_wrap(~ Composite, scales = "free_y") +
   theme_minimal() +
-  labs(title = "Primary Composite OSCE Scores by URM Status", x = NULL, y = "Composite score") +
+  labs(title = stringr::str_wrap("Figure 1. Composite OSCE scores in Communication and Physical Examination comparing non-URM and URM students, displayed as boxplots (median and interquartile range) with individual student data points overlaid"), x = NULL, y = "Composite score") +
   theme(legend.position = "none")
 ```
 
-Figure 1. Composite OSCE scores in Communication and Physical Examination comparing non-URM and URM students, displayed as boxplots (median and interquartile range) with individual student data points overlaid
-.
+
 
 ## Primary analysis: URM vs Non-URM
- 
-Welch two-sample t-tests and Wilcoxon rank-sum tests were run for each primary outcome. P-values are unadjusted for multiple comparisons. The difference is URM minus Non-URM, with a 95% confidence interval.
- 
-* **Main analysis:** all students (N = `r nrow(df_final)`)
-* **Sensitivity analysis:** excluding the `r sum(df_final$flag_review)` flagged students (N = `r sum(!df_final$flag_review)`)
+
+Welch two-sample t-tests and Wilcoxon rank-sum tests were run for each primary outcome in the full sample (N = `r nrow(df_final)`) and excluding flagged students (N = `r sum(!df_final$flag_review)`). <!-- bullet points are a little too informal here-->
+
 
 ```{r}
 run_tests <- function(data, var) {
   f  <- as.formula(paste(var, "~ URM"))
   tt <- t.test(f, data = data)                       # Welch two-sample t-test
   wt <- wilcox.test(f, data = data, exact = FALSE)   # Wilcoxon rank-sum
-
+  
   tibble(
     Outcome     = var,
     n_NonURM    = sum(!is.na(data[[var]][data$URM == "Non-URM"])),
@@ -335,7 +276,7 @@ tab <- results |>
                       labels = c("Main analysis: all students",
                                  "Sensitivity analysis: excluding flagged students")),
     Outcome  = recode(Outcome, Comm_mean = "Communication",
-                               Phys_mean = "Physical Examination"),
+                      Phys_mean = "Physical Examination"),
     NonURM   = sprintf("%.2f (%d)", mean_NonURM, n_NonURM),
     URM      = sprintf("%.2f (%d)", mean_URM, n_URM),
     Diff     = sprintf("%.2f (%.2f, %.2f)", diff, ci_low, ci_high),
@@ -344,24 +285,7 @@ tab <- results |>
   ) |>
   select(Analysis, Outcome, NonURM, URM, Diff, p_t, p_w)
 
-tab |>
-  select(-Analysis) |>
-  kable(
-    col.names = c("Outcome", "Non-URM mean (n)", "URM mean (n)",
-                  "Mean difference (95% CI)", "Welch t-test p", "Wilcoxon p"),
-    align = c("l", "r", "r", "r", "r", "r"),
-    caption = "Table 2. Composite OSCE scores by URM status"
-  ) |>
-  kableExtra::kable_classic(full_width = FALSE, html_font = "Arial") |>
-  kableExtra::pack_rows(index = table(tab$Analysis)) |>
-  kableExtra::footnote(
-    general = paste0("Mean difference = URM minus Non-URM, with 95% confidence interval. ",
-                     "P-values are unadjusted for multiple comparisons. The sensitivity analysis ",
-                     "excludes the ", sum(df_final$flag_review),
-                     " students missing more than one Communication or Physical Examination score."),
-    general_title = "Note: ",
-    footnote_as_chunk = TRUE
-  )
+
 ```
 
 <!-- Note: Mean differences (diff) are calculated as URM minus non-URM, with 95% confidence intervals (ci_low, ci_high) and two-sided unadjusted p-values from Welch two-sample t-tests (p_ttest) and Wilcoxon rank-sum tests (p_wilcox). The main analysis includes all students with available OSCE data (N=154), and the sensitivity analysis excludes 5 URM students flagged for missing multiple scores (N=149). Abbreviations: URM, underrepresented in medicine. -->
@@ -383,15 +307,88 @@ fp <- function(p) sprintf("%.3f", p)   # p-values, 3 decimals
 
 ```
 
+In the full pilot cohort cohort (N = `r nrow(df_final)`; `r comm_main$n_NonURM` non-URM and `r comm_main$n_URM` URM students), mean pre-clerkship OSCE scores were high across both groups and showed minimal differences by URM status. For Communication, URM students scored slightly lower on average than non-URM students (`r f2(comm_main$mean_URM)` vs. `r f2(comm_main$mean_NonURM)`; mean difference = `r f2(comm_main$diff)`, 95% CI: `r f2(comm_main$ci_low)` to `r f2(comm_main$ci_high)`), with no statistically significant difference on either the Welch t-test (p = `r fp(comm_main$p_ttest)`) or Wilcoxon rank-sum test (p = `r fp(comm_main$p_wilcox)`). For Physical Examination, URM students also had slightly lower mean scores (`r f2(phys_main$mean_URM)` vs. `r f2(phys_main$mean_NonURM)`; mean difference = `r f2(phys_main$diff)`, 95% CI: `r f2(phys_main$ci_low)` to `r f2(phys_main$ci_high)`), which reached nominal statistical significance on the unadjusted Welch t-test (p = `r fp(phys_main$p_ttest)`) but was not statistically significant on the Wilcoxon rank-sum test (p = `r fp(phys_main$p_wilcox)`).
+
+Sensitivity analyses excluding the `r sum(df_final$flag_review)` flagged students with missing data (N = `r sum(!df_final$flag_review)`; `r comm_sens$n_URM` URM students) yielded consistent results, with small mean differences for both Communication (`r f2(comm_sens$diff)`, 95% CI: `r f2(comm_sens$ci_low)` to `r f2(comm_sens$ci_high)`; p = `r fp(comm_sens$p_ttest)`) and Physical Examination (`r f2(phys_sens$diff)`, 95% CI: `r f2(phys_sens$ci_low)` to `r f2(phys_sens$ci_high)`; p = `r fp(phys_sens$p_ttest)`). 
+
+
+```{r results-table}
+tab |>
+  select(-Analysis) |>
+  kable(
+    col.names = c("Outcome", "Non-URM mean (n)", "URM mean (n)",
+                  "Mean difference (95% CI)", "Welch t-test p", "Wilcoxon p"),
+    align = c("l", "r", "r", "r", "r", "r"),
+    caption = "Table 2. Composite OSCE scores by URM status"
+  ) |>
+  kableExtra::kable_classic(full_width = FALSE, html_font = "Arial") |>
+  kableExtra::pack_rows(index = table(tab$Analysis)) |>
+  kableExtra::footnote(
+    general = paste0("Mean difference = URM minus Non-URM, with 95% confidence interval. ",
+                     "P-values are unadjusted for multiple comparisons. The sensitivity analysis ",
+                     "excludes the ", sum(df_final$flag_review),
+                     " students missing more than one Communication or Physical Examination score."),
+    general_title = "Note: ",
+    footnote_as_chunk = TRUE
+  )
+```
 
 
 # Discussion 
 
-In this pilot cohort (N = `r nrow(df_final)`; `r comm_main$n_NonURM` non-URM and `r comm_main$n_URM` URM students), mean pre-clerkship OSCE scores were high across both groups and showed minimal differences by URM status. For Communication, URM students scored slightly lower on average than non-URM students (`r f2(comm_main$mean_URM)` vs. `r f2(comm_main$mean_NonURM)`; mean difference = `r f2(comm_main$diff)`, 95% CI: `r f2(comm_main$ci_low)` to `r f2(comm_main$ci_high)`), with no statistically significant difference on either the Welch t-test (p = `r fp(comm_main$p_ttest)`) or Wilcoxon rank-sum test (p = `r fp(comm_main$p_wilcox)`). For Physical Examination, URM students also had slightly lower mean scores (`r f2(phys_main$mean_URM)` vs. `r f2(phys_main$mean_NonURM)`; mean difference = `r f2(phys_main$diff)`, 95% CI: `r f2(phys_main$ci_low)` to `r f2(phys_main$ci_high)`), which reached nominal statistical significance on the unadjusted Welch t-test (p = `r fp(phys_main$p_ttest)`) but was not statistically significant on the Wilcoxon rank-sum test (p = `r fp(phys_main$p_wilcox)`).
+Overall, observed score differences between URM and non-URM students were less than 2 points and sensitive to distributional assumptions and missingness, suggesting comparable pre-clerkship clinical skills performance across groups in this exploratory sample. Given the pilot nature of the study and the modest URM subgroup sample size, larger multi-cohort studies are warranted to confirm whether small differences in Physical Examination scores persist.
 
-Sensitivity analyses excluding the `r sum(df_final$flag_review)` flagged students with missing data (N = `r sum(!df_final$flag_review)`; `r comm_sens$n_URM` URM students) yielded consistent results, with small mean differences for both Communication (`r f2(comm_sens$diff)`, 95% CI: `r f2(comm_sens$ci_low)` to `r f2(comm_sens$ci_high)`; p = `r fp(comm_sens$p_ttest)`) and Physical Examination (`r f2(phys_sens$diff)`, 95% CI: `r f2(phys_sens$ci_low)` to `r f2(phys_sens$ci_high)`; p = `r fp(phys_sens$p_ttest)`). Overall, observed score differences between URM and non-URM students were less than 2 points and sensitive to distributional assumptions and missingness, suggesting comparable pre-clerkship clinical skills performance across groups in this exploratory sample. Given the pilot nature of the study and the modest URM subgroup sample size, larger multi-cohort studies are warranted to confirm whether small differences in Physical Examination scores persist.
+# Appendix
 
+<details>
+<summary>Click to expand: Overall Table Summary Check Before Data Manipulation</summary>
 
+```{r, echo=FALSE}
+#----Overall Table Summary-------###
+tbl_summary(analysisdf)
+#tbl_summary(usmle_scores_prep)
 
+#df |> select(all_of(ordered_osce), STEP1_ExamScore, STEP2CK_ExamScore) |> summary()
 
+#extra summary tables for fun!
+#summary(clinical_table)
+#summary(course_grades)
+```
 
+</details>
+
+## Students flagged for review
+
+Students missing more than one score in Communication or Physical Examination were flagged for review.
+
+```{r}
+# df_final <- df_final |>
+#   mutate(flag_review = Comm_n_miss > 1 | Phys_n_miss > 1)
+
+#df_final |> count(flag_review, URM)
+
+df_final |>
+  filter(flag_review) |>
+  select(ResearchID, URM, Comm_n_miss, Phys_n_miss, Comm_mean, Phys_mean) |>
+  kable() |>
+  kableExtra::kable_styling(font_size = 11)
+```
+
+A total of `r sum(df_final$flag_review)` students (all in the group shown above) were flagged. They were kept in the main analysis and removed in the sensitivity analysis.
+
+<details>
+<summary>Click to expand: Closer look at the individuals that are missing 2, 3, 6, 7, and 10 OSCE scores </summary>
+
+```{r}
+# Closer look at the individuals that are missing 2, 3, 6, 7, and 10 OSCE scores
+
+osce_missing %>%
+  filter(n_osce_miss %in% c(2, 3, 6, 7, 10)) %>%
+  select(ResearchID, URM, n_osce_miss, all_of(ordered_osce)) %>%
+  arrange(desc(n_osce_miss)) %>%
+  kable() %>%
+  kableExtra::kable_styling(font_size = 11) %>%
+  kableExtra::scroll_box(width = "100%")
+```
+
+</details> 
