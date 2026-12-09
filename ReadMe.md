@@ -1,17 +1,15 @@
 **Project Name**: Castaneda_BIOS6621_v2  
 **PI**:   
 **Analyst**: Mirella Castaneda  
-**CIDA drive Location**: Branches/Existing_Branch/this_project  
-**GitHub Location**: CIDA-CSPH/Branch_this_project  
 
 Details about the folders:
 
 File | Description
 ---|----------------------------------------------------------
-Admin | contains the scope of work and other administrative documents
-Background | contains the background information for the analysis
-Code | contains all R scripts for this project
-DataRaw | contain all raw data provided by investigators
-DataProcessed | contains the processed data used for analysis
-Dissemination | contains any materials produced for dissemination, ie. Abstracts, Posters, Papers
-Reports | contains all output, rmarkdown files and report
+Admin | This folder contains the scope of work and other administrative documents ie. protocol guides, grant documentation  
+Background | This folder contains the background information for the analysis
+Code | This folder contains all R scripts for this project
+DataRaw | This folder contain all raw data provided by investigators
+DataProcessed | This folder contains the processed data used for analysis
+Dissemination | This folder contains any materials produced for dissemination, ie. Abstracts, Posters, Papers
+Reports | This folder contains all output, rmarkdown files and final reports
