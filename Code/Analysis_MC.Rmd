@@ -5,7 +5,7 @@ output: html_document
 
 ```{r setup-libraries, include=FALSE}
 
-#----Import libraries or install packages-------###
+#Import libraries or install packages
 
 #install.packages('tidyverse')
 library(tidyverse)
@@ -40,13 +40,11 @@ Project title: Exploration of the Gender and Ethnicity Bias in Standardized Pati
 Submitted to: Dr. Guth (i.e., Dr. Camille Hochheimer)\
 Report prepared by: Mirella Castaneda\
 Date: `r format(Sys.time(), '%d %B, %Y')`\
-Updates: Created appendix with data checking
+Updates: Created appendix with data checking 12/8/26
 
 ```{r data-management}
 # Load raw analytic dataset
 analysisdf <- readr::read_csv("../DataRaw/BIOS6621_Guth_data.csv")
-
-#analysisdf
 
 # Define ordered list of all pre-clerkship OSCE score variables
 ordered_osce <- c("P1FallBodySys_PhysExamScore","P1SprBates_PhysExamScore","P1SprBates_CommScore",
@@ -56,24 +54,28 @@ ordered_osce <- c("P1FallBodySys_PhysExamScore","P1SprBates_PhysExamScore","P1Sp
                   "P2SpringHyde_MedDocScore","P2SpringSnelling_PhysExamScore", "P2SpringSnelling_CommScore",
                   "P2SpringSnelling_MedDocScore")
 
-# Define subset of OSCE variables used for primary outcomes
-primary_osce <- c("P1FallBodySys_PhysExamScore","P1SprBates_PhysExamScore","P1SprBates_CommScore",
-                  "P2FallRamos_PhysExamScore", "P2FallRamos_CommScore","P2FallPayne_PhysExamScore",
-                  "P2FallPayne_CommScore", "P2SpringHyde_PhysExamScore", "P2SpringHyde_CommScore",
-                  "P2SpringSnelling_PhysExamScore", "P2SpringSnelling_CommScore")
+# Track exclusion counts dynamically for inline reporting
+n_orig_students <- nrow(analysisdf)
+n_orig_vars     <- ncol(analysisdf)
+
+df_missing_all_osce <- analysisdf |>
+  dplyr::filter(rowSums(!is.na(dplyr::across(dplyr::all_of(ordered_osce)))) == 0)
+
+df_after_osce_filter <- analysisdf |>
+  dplyr::filter(rowSums(!is.na(dplyr::across(dplyr::all_of(ordered_osce)))) > 0) |>
+  dplyr::mutate(URM = factor(URM, levels = c(0, 1, 3), labels = c("Non-URM", "URM", "unknown")))
+
+n_excl_missing_osce <- nrow(df_missing_all_osce)
+n_excl_unknown_urm  <- sum(df_after_osce_filter$URM == "unknown", na.rm = TRUE)
 
 # Exclude students with all missing OSCE scores and unknown URM status. Also, drop unused factor levels
-df_xyz <- analysisdf |>
+df_excl_missing_osce_urm <- analysisdf |>
   dplyr::mutate(URM = factor(URM, levels = c(0, 1, 3), labels = c("Non-URM", "URM", "unknown"))) |>
   # Exclude students missing ALL OSCE scores
   dplyr::filter(rowSums(!is.na(dplyr::across(dplyr::all_of(ordered_osce)))) > 0) |>
   # Exclude students with unknown URM status
   dplyr::filter(URM != "unknown") |>
   dplyr::mutate(URM = droplevels(URM))
-
-#nrow(df_xyz)
-#table(df_xyz$URM)
-
 
 ```
 
@@ -86,7 +88,7 @@ meddoc_vars <- ordered_osce[grepl("MedDoc",   ordered_osce)]
 oral_vars   <- ordered_osce[grepl("OralPres", ordered_osce)]
 
 # Calculate domain composite means, missing-score counts for primary domains, and review flags
-df_final <- df_xyz |>
+df_final <- df_excl_missing_osce_urm |>
   dplyr::mutate(
     Comm_mean   = rowMeans(dplyr::across(dplyr::all_of(comm_vars)),   na.rm = TRUE),
     Phys_mean   = rowMeans(dplyr::across(dplyr::all_of(phys_vars)),   na.rm = TRUE),
@@ -101,218 +103,230 @@ df_final <- df_xyz |>
     # Flag students missing more than 1 score in Communication or Physical Exam
     flag_review = Comm_n_miss > 1 | Phys_n_miss > 1)
 
-#TODO: CODE GENDER SO THAT IT'S NOT M/D/F IN df_final
+
 
 ```
 
 # Introduction
+Providing an equitable educational environment is essential for allowing all students to learn and demonstrate their clinical skills effectively. However, students from racial and ethnic groups underrepresented in medicine (URM) may face inequities in how their clinical skills are assessed. For this study, URM is defined as students with any reported identification of American Indian/Alaska Native, Hispanic, Vietnamese, Black/African American, or Native Hawaiian. Previous research has documented differences in USMLE scores and clerkship grades between URM and non-URM students, making it important to examine earlier stages of clinical assessment as well.
 
-Providing an equitable educational environment is important for allowing all students to learn and demonstrate their skills effectively. However, students from racial and ethnic groups underrepresented in medicine (URiM) may face inequities in the assessment of their clinical skills.For this study, URiM is defined as students with any reported identification of American Indian/Alaska Native, Hispanic, Vietnamese, Black/African American, and Native Hawaiian. Previous research has reported differences in USMLE scores and clerkship grades between URiM and non-URiM students.
+Pre-clerkship objective structured clinical skills examinations (OSCEs) evaluate clinical competencies across three main domains: physical examination, communication, and typically medical documentation (though oral presentation is assessed in place of medical documentation in certain cases). Different raters evaluate different components, and those components are evaluated either blinded or directly observed. Specifically, physical examination and communication are observed components scored by raters watching students directly, whereas medical documentation is a blinded component.
 
-The primary aim of this study is to explore the presence of differences in the assessment of clinical skills in objective structured clinical skills examinations (OSCEs) between URiM students and non-URiM students at the University of Colorado School of Medicine class of 2020. 
+Because physical examination and communication rely on direct observation by raters, examining these two domains may offer key insight into potential assessment disparities between URM and non-URM students. Therefore, the primary aim of this study is to explore differences in pre-clerkship OSCE clinical skills assessments, focusing on observed physical examination and communication scores, between URM and non-URM students in the University of Colorado School of Medicine Class of 2020.
+
 
 # Methods
 
 ## Study Design
-This is an exploratory cross-sectional study that will use existing data gathered from the 2020 graduating class of the University of Colorado School of Medicine. Student demographic information, OSCE scores collected across multiple semesters, and associated educational records have been compiled to evaluate potential assessment disparities.
+This is an exploratory cross-sectional study using existing educational records from the 2020 graduating class of the University of Colorado School of Medicine. Student demographic information, pre-clerkship OSCE scores collected across multiple semesters, and associated academic records were compiled to evaluate potential assessment disparities. Rather than coming from a single exam, OSCE scores were collected from six distinct cases administered across Phase 1 (Year 1) and Phase 2 (Year 2) of the pre-clerkship curriculum. Each case evaluates clinical competencies across physical examination, communication, and medical documentation (or oral presentation in one case).
 
 ## Data
-Data were obtained from multiple institutional databases at the School of Medicine and merged using unique student identification numbers into an analytic dataset provided by the investigator. Primary outcomes focus on continuous pre-clerkship OSCE domain scores, alongside additional continuous academic measures including USMLE Step 1 and Step 2 scores. Key categorical variables include URM status (binary classification), recorded gender, course grades, and final clerkship grades (Fail, Pass, High Pass, Honors, and Pass with remediation). 
+Data were obtained from multiple institutional databases at the University of Colorado School of Medicine and merged using unique student identification numbers into an analytic dataset provided by the investigator. Underrepresented in medicine (URM) status was classified as a binary indicator based on reported race and ethnicity, defined for this study as any reported identification of American Indian/Alaska Native, Hispanic, Vietnamese, Black/African American, or Native Hawaiian. Additional categorical variables include recorded gender, course grades, and final clerkship grades (Fail, Pass, High Pass, Honors, and Pass with remediation).
 
-For each student, available pre-clerkship OSCE scores will be averaged across cases and semesters separately for Communication, Physical Examination, Medical Documentation, and Oral Presentation. Students missing all OSCE scores will be excluded from the analyses. Students missing only one component will have their averages calculated using available data; those missing more than one score will be flagged for review.
+Primary outcomes focus on continuous pre-clerkship objective structured clinical examination (OSCE) composite scores across six clinical cases administered across Phase 1 (Year 1) and Phase 2 (Year 2). Each case assesses clinical competencies across physical examination, communication, and typically medical documentation (or oral presentation in one case), with components evaluated either blinded or directly observed by different raters. Additional continuous academic measures compiled in the dataset include USMLE Step 1 and Step 2 scores.
 
-```{r Table 1}
+For each student, available pre-clerkship OSCE scores were averaged across applicable cases and semesters separately for Communication and Physical Examination. Students missing all OSCE scores were excluded from the analyses. Students missing only one component within a domain had their averages calculated using available data, while those missing more than one score in a primary domain were flagged for review (Appendix Tables A3 and A4). Item-level and student-level OSCE missingness patterns are detailed in Appendix Tables A1 and A2. During data review, `r n_excl_missing_osce` students missing all OSCE scores and `r n_excl_unknown_urm` students with missing or declined race/ethnicity data (which precluded URM classification) were excluded, yielding a final analytic sample of N = `r nrow(df_final)` students.
 
-#---Osce missingness table------##
-
-# Compute missing count and percentage for each OSCE variable
-miss_tbl <- df_xyz %>%
-  dplyr::select(URM, dplyr::all_of(ordered_osce)) %>%
-  dplyr::summarise(dplyr::across(-URM, list(n_miss = ~sum(is.na(.x)),
-                              pct_miss = ~round(mean(is.na(.x)) * 100, 1)))) %>%
-  tidyr::pivot_longer(dplyr::everything(), names_to = c("variable", ".value"),
-               names_pattern = "(.*)_(n_miss|pct_miss)") %>%
-  dplyr::mutate(variable = factor(variable, levels = c(ordered_osce, "STEP1_ExamScore", "STEP2CK_ExamScore"))) %>%
-  dplyr::arrange(variable)
-
-# Render missingness table
-knitr::kable(miss_tbl) ## Clean up this table. Using kable() is a start, but in general tables in the final report should have labels instead of variable names if possible. All tables should be numbered so they can be referenced in the text.
-
-#TODO: FIX ABOVE
-```
-
-Table 1 summarizes the missing data for each component of every individual OSCE case in the final analysis dataset, showing the count and percentage of missing values for various OSCE component scores and exam metrics. Across the listed variables, missingness ranges from `r min(miss_tbl$n_miss)` to `r max(miss_tbl$n_miss)` observations, representing roughly `r min(miss_tbl$pct_miss)`% to `r max(miss_tbl$pct_miss)`% of the dataset.
-
-```{r Table 2}
-# Check OSCE missingness per student (row) to inspect patterns of missing items
-# ---- 1. Number of missing OSCE scores per student ----
-osce_missing <- df_xyz %>%
-  dplyr::mutate(n_osce_miss = rowSums(is.na(dplyr::across(dplyr::all_of(ordered_osce)))),
-         pct_osce_miss = round(n_osce_miss / length(ordered_osce) * 100, 1))
-
-# Summarize distribution of total missing OSCE items across students
-all_n_osce_missing <- osce_missing %>% dplyr::count(n_osce_miss) %>% dplyr::mutate(pct = round(n / sum(n) * 100, 1))
-
-# Display student-level missing count summary
-all_n_osce_missing #same here, make sure you clean this up if you plan to include it, title and number it
-
-#TODO:FIX HERE ABOVE
-```
-
-Table 2 evaluates missing OSCE scores at the student level, showing that the majority of the `r max(all_n_osce_missing$n[all_n_osce_missing$n_osce_miss == 0])` students, or (`r max(all_n_osce_missing$pct[all_n_osce_missing$n_osce_miss == 0])`%) have complete data with zero missing scores. Across the remaining students, missing OSCE counts range from `r min(all_n_osce_missing$n_osce_miss[all_n_osce_missing$n_osce_miss > 0])` to `r max(all_n_osce_missing$n_osce_miss)` missing items.
 
 
 ## Statistical Methods
+Descriptive statistics were calculated for the analytic cohort overall and stratified by URM status, with categorical variables summarized as counts and percentages (n (%)) and continuous variables summarized as medians and interquartile ranges ([p25, p75]). To evaluate whether Physical Examination and Communication OSCE composite scores differ between URM and non-URM students (our primary outcomes), we selected the non-parametric Wilcoxon rank-sum test rather than a parametric two-sample or Welch t-test after examining the score distributions. Visual inspection of Figure 1 and exploratory plots in the appendix (including the histogram, density, and violin plots in Appendix Figures 2 through 4) showed left-skewness, lower-tail values, and potential multiple peaks, indicating non-normality and making a rank-based non-parametric method more appropriate than comparing means alone. All OSCE composites, including Medical Documentation and Oral Presentation, were summarized descriptively alongside baseline characteristics in Appendix Table A5.
 
-To evaluate whether OSCE scores differ significantly between URM and non-URM students (focusing on the primary outcomes of Physical Examination and Communication scores<!-- this kind of came out of nowhere, because up to this point you have been talking about all the scores. Why just these two? This should go in the introduction-->), mean scores will be compared using two-sample t-tests, and non-parametric Wilcoxon Rank-Sum tests will be performed to accommodate potential score skewness and smaller subgroup sizes. <!-- why both tests? What if you instead evaluate whether you think the non-parametric is necessary? If you choose non-parametric, should means be the appropriate summary measure? --> P-values are unadjusted for multiple comparisons. The mean difference of URM minus Non-URM is reported with a 95% confidence interval.
-
-The main analysis includes all students with available OSCE data. A sensitivity analysis will repeat the primary comparisons after excluding students flagged for review. 
+The main analysis includes all students with available OSCE data, and a sensitivity analysis repeats the primary Wilcoxon rank-sum comparisons after excluding students flagged for review due to missing more than one score in Communication or Physical Examination. Statistical significance was evaluated using two-sided tests at an alpha level of 0.05, and p-values are unadjusted for multiple comparisons. 
 
 # Results
 
-The original dataset included 199 students across 52 variables<!--fix to inline -->. During data review, 39 students missing all OSCE scores and 6 students with missing or declined race/ethnicity data (which precluded URM classification) were excluded, yielding a final analytical sample of N = 154 students<!--fix to inline-->. Student characteristics are summarized in Table 3. <!--anything you want to point out about the student characteristics? What about a summary of Figure 1? That should go here-->
-
-```{r Table 3}
+```{r table-1}
 # Recode gender factor labels for summary display
 table1_df <- df_final |>
-  dplyr::mutate(gender = factor(gender, levels = c("M", "F", "D"),
-                         labels = c("Male", "Female", "unknown")),
-         gender = droplevels(gender))
+  dplyr::mutate(
+    gender = factor(gender, levels = c("M", "F", "D"), labels = c("Male", "Female", "unknown")),
+    gender = droplevels(gender)
+  )
 
-# Build summary table of baseline demographics, USMLE scores, and OSCE composites by URM status
-table1_df |>
-  dplyr::select(URM, gender, STEP1_ExamScore, STEP2CK_ExamScore,
-         Comm_mean, Phys_mean, MedDoc_mean, Oral_mean) |>
-  gtsummary::tbl_summary(
-    by = URM,
-    label = list(gender            ~ "Gender",
-                 STEP1_ExamScore   ~ "USMLE Step 1 score",
-                 STEP2CK_ExamScore ~ "USMLE Step 2 CK score",
-                 Comm_mean         ~ "OSCE Communication (composite)",
-                 Phys_mean         ~ "OSCE Physical Exam (composite)",
-                 MedDoc_mean       ~ "OSCE Medical Documentation (composite)",
-                 Oral_mean         ~ "OSCE Oral Presentation (Ramos only)"),
-    # Force every numeric row to continuous (Oral has few distinct values)
-    type = list(c(STEP1_ExamScore, STEP2CK_ExamScore,
-                  Comm_mean, Phys_mean, MedDoc_mean, Oral_mean) ~ "continuous2"),
-    statistic = list(gtsummary::all_continuous()  ~ c("{mean} ({sd})", "{median} [{p25}, {p75}]"),
-                     gtsummary::all_categorical() ~ "{n} ({p}%)"),
-    digits = gtsummary::all_continuous() ~ 1,
-    missing_text = "Missing"
+# Helper to format continuous variables as Median [p25, p75]
+fmt_med_iqr <- function(x) {
+  x_clean <- x[!is.na(x)]
+  if (length(x_clean) == 0) return("NA")
+  q <- stats::quantile(x_clean, probs = c(0.25, 0.50, 0.75), names = FALSE)
+  sprintf("%.1f [%.1f, %.1f]", q[2], q[1], q[3])
+}
+
+# Helper to format categorical counts as n (%)
+fmt_n_pct <- function(x, level_val) {
+  n_grp <- sum(!is.na(x))
+  n_lvl <- sum(x == level_val, na.rm = TRUE)
+  pct   <- if (n_grp > 0) round(n_lvl / n_grp * 100, 1) else 0
+  sprintf("%d (%.1f%%)", n_lvl, pct)
+}
+
+# Build continuous rows (USMLE and primary OSCE composites) overall and by URM
+cont_vars <- tibble::tribble(
+  ~var_name,           ~Characteristic,
+  "STEP1_ExamScore",   "USMLE Step 1 Score",
+  "STEP2CK_ExamScore", "USMLE Step 2 Score",
+  "Comm_mean",         "OSCE Communication Composite",
+  "Phys_mean",         "OSCE Physical Exam Composite"
+)
+
+cont_rows <- purrr::map_dfr(seq_len(nrow(cont_vars)), function(i) {
+  v <- cont_vars$var_name[i]
+  lbl <- cont_vars$Characteristic[i]
+  
+  tibble::tibble(
+    Characteristic = lbl,
+    Overall  = fmt_med_iqr(table1_df[[v]]),
+    `Non-URM` = fmt_med_iqr(table1_df[[v]][table1_df$URM == "Non-URM"]),
+    URM      = fmt_med_iqr(table1_df[[v]][table1_df$URM == "URM"])
+  )
+})
+
+# Build gender rows overall and by URM
+gender_levels <- levels(table1_df$gender)
+gender_rows <- purrr::map_dfr(gender_levels, function(g_lvl) {
+  tibble::tibble(
+    Characteristic = paste0("Gender: ", g_lvl),
+    Overall  = fmt_n_pct(table1_df$gender, g_lvl),
+    `Non-URM` = fmt_n_pct(table1_df$gender[table1_df$URM == "Non-URM"], g_lvl),
+    URM      = fmt_n_pct(table1_df$gender[table1_df$URM == "URM"], g_lvl)
+  )
+})
+
+# Sample size row at top for clear group counts
+n_row <- tibble::tibble(
+  Characteristic = "Total Students (n)",
+  Overall  = as.character(nrow(table1_df)),
+  `Non-URM` = as.character(sum(table1_df$URM == "Non-URM", na.rm = TRUE)),
+  URM      = as.character(sum(table1_df$URM == "URM", na.rm = TRUE))
+)
+
+tbl1_ready <- dplyr::bind_rows(n_row, gender_rows, cont_rows)
+
+tbl1_caption <- paste0(
+  "Table 1. Baseline Participant Characteristics, USMLE Scores, and Primary OSCE Composites (N = ",
+  nrow(df_final),
+  "). Continuous measures are shown as median [p25, p75]; categorical measures as n (%)."
+)
+
+# Print table using kable()
+tbl1_ready |>
+  knitr::kable(
+    col.names = c("Characteristic", "Overall", "Non-URM", "URM"),
+    align = c("l", "r", "r", "r"),
+    caption = tbl1_caption
   ) |>
-  gtsummary::add_overall() |>
-  gtsummary::bold_labels() |> 
-  gtsummary::modify_caption(paste0("Table 3: Baseline characteristics, USMLE scores, and composite pre-clerkship OSCE scores of the analytic sample (N =", nrow(df_final),"), overall and stratified by URM status. Continuous variables are presented as mean (SD) and median [Q1, Q3]; categorical variables as n (%)."))
+  kableExtra::kable_classic(full_width = FALSE, html_font = "Arial")
 ```
 
-
-
-## Descriptive summary of OSCE composite scores
-
-
-```{r descriptive summary}
-## how is this different from the information in Table 3? I would drop this
-# 12/9- MC uncommented below because of feedback! 
-# df_final |>
-#   select(URM, Comm_mean, Phys_mean, MedDoc_mean, Oral_mean) |>
-#   tbl_summary(
-#     by = URM,
-#     label = list(Comm_mean   ~ "Communication (composite)",
-#                  Phys_mean   ~ "Physical Exam (composite)",
-#                  MedDoc_mean ~ "Medical Documentation (composite)",
-#                  Oral_mean   ~ "Oral Presentation (Ramos only)"),
-#     # Force every numeric row to display both mean (SD) and median [Q1, Q3]
-#     type = list(c(Comm_mean, Phys_mean, MedDoc_mean, Oral_mean) ~ "continuous2"),
-#     statistic = all_continuous() ~ c("{mean} ({sd})", "{median} [{p25}, {p75}]"),
-#     digits = all_continuous() ~ 2,
-#     missing_text = "Missing"
-#   ) |>
-#   add_overall() |>
-#   bold_labels()
-```
-
-```{r Figure 1}
-# Reshape primary composite scores into long format and plot boxplots with jittered points
+```{r figure-1}
 df_final |>
   dplyr::select(URM, Comm_mean, Phys_mean) |>
   tidyr::pivot_longer(-URM, names_to = "Composite", values_to = "Score") |>
-  dplyr::mutate(Composite = recode(Composite, Comm_mean = "Communication", Phys_mean = "Physical Exam")) |>
-  ggplot2::ggplot(aes(x = URM, y = Score, fill = URM)) +
+  dplyr::mutate(Composite = dplyr::recode(
+    Composite,
+    Comm_mean = "Communication",
+    Phys_mean = "Physical Exam"
+  )) |>
+  ggplot2::ggplot(ggplot2::aes(x = URM, y = Score, fill = URM)) +
   ggplot2::geom_boxplot(alpha = 0.7, outlier.shape = NA) +
   ggplot2::geom_jitter(width = 0.15, alpha = 0.4, size = 1) +
   ggplot2::facet_wrap(~ Composite, scales = "free_y") +
   ggplot2::theme_minimal() +
-  ggplot2::labs(title = stringr::str_wrap("Figure 1. Composite OSCE scores in Communication and Physical Examination comparing non-URM and URM students, displayed as boxplots (median and interquartile range) with individual student data points overlaid"), x = NULL, y = "Composite score") +
-  theme(legend.position = "none")
+  ggplot2::labs(
+    title = "Figure 1. Primary OSCE Composite Scores by URM Status",
+    subtitle = stringr::str_wrap(
+      "Boxplots show the median and interquartile range [p25, p75] with overlaid jittered student scores.",
+      width = 95
+    ),
+    caption = stringr::str_wrap(
+      "Note: Both domains show clustering at higher scores alongside lower-tail student scores that extend downward and can pull group means downward relative to medians",
+      width = 90
+    ),
+    x = NULL,
+    y = "Composite score"
+  ) +
+  ggplot2::theme(
+    legend.position = "none",
+    plot.title.position = "plot",
+    plot.caption.position = "plot",
+    plot.caption = ggplot2::element_text(
+      hjust = 0,
+      size = 12,
+      color = "gray30",
+      margin = ggplot2::margin(t = 10)
+    )
+  )
 ```
+
+## Descriptive Summary of OSCE Composite Scores and Participant Characteristics
+
+The original dataset included `r n_orig_students` students across `r n_orig_vars` variables. Following exclusion of students missing all OSCE scores or lacking race and ethnicity data required for URM classification, the final analytic sample comprised N = `r nrow(table1_df)` students, including `r sum(table1_df$URM == "Non-URM", na.rm = TRUE)` non-URM students (`r sprintf("%.1f%%", mean(table1_df$URM == "Non-URM", na.rm = TRUE) * 100)`) and `r sum(table1_df$URM == "URM", na.rm = TRUE)` URM students (`r sprintf("%.1f%%", mean(table1_df$URM == "URM", na.rm = TRUE) * 100)`) (Table 1). In Table 1, group sizes differ between non-URM and URM students, medians are closely aligned across groups while lower-tail values pull distribution shapes downward, and gender distributions can be compared alongside USMLE scores. Overall, `r sum(table1_df$gender == "Female", na.rm = TRUE)` students (`r sprintf("%.1f%%", mean(table1_df$gender == "Female", na.rm = TRUE) * 100)`) were female and `r sum(table1_df$gender == "Male", na.rm = TRUE)` (`r sprintf("%.1f%%", mean(table1_df$gender == "Male", na.rm = TRUE) * 100)`) were male, with `r sum(table1_df$gender == "Female" & table1_df$URM == "Non-URM", na.rm = TRUE)` (`r sprintf("%.1f%%", mean(table1_df$gender[table1_df$URM == "Non-URM"] == "Female", na.rm = TRUE) * 100)`) females in the non-URM group and `r sum(table1_df$gender == "Female" & table1_df$URM == "URM", na.rm = TRUE)` (`r sprintf("%.1f%%", mean(table1_df$gender[table1_df$URM == "URM"] == "Female", na.rm = TRUE) * 100)`) females in the URM group. Across standardized board examinations, overall median scores were `r fmt_med_iqr(table1_df$STEP1_ExamScore)` for USMLE Step 1 and `r fmt_med_iqr(table1_df$STEP2CK_ExamScore)` for USMLE Step 2 CK, with higher median scores observed among non-URM students (`r fmt_med_iqr(table1_df$STEP1_ExamScore[table1_df$URM == "Non-URM"])` and `r fmt_med_iqr(table1_df$STEP2CK_ExamScore[table1_df$URM == "Non-URM"])`, respectively) compared with URM students (`r fmt_med_iqr(table1_df$STEP1_ExamScore[table1_df$URM == "URM"])` and `r fmt_med_iqr(table1_df$STEP2CK_ExamScore[table1_df$URM == "URM"])`, respectively).
+
+Pre-clerkship OSCE composite scores were high across the cohort, with overall medians of `r fmt_med_iqr(table1_df$Comm_mean)` for Communication and `r fmt_med_iqr(table1_df$Phys_mean)` for Physical Examination (Table 1; secondary composites are reported in Appendix Table A5). As shown in Figure 1, boxplot distributions and individual student scores indicate that medians were closely aligned between non-URM and URM students in both primary domains, with dense clustering at higher scores alongside lower-tail observations extending into the 70s and low 80s. Additional distributional views in Appendix Figures 2 through 4 (histograms, density plots, and violin plots) further illustrate left-skewness and lower-tail spread in both groups, supporting the use of median-based comparisons.
 
 
 
 ## Primary analysis: URM vs Non-URM
 
-Welch two-sample t-tests and Wilcoxon rank-sum tests were run for each primary outcome in the full sample (N = `r nrow(df_final)`) and excluding flagged students (N = `r sum(!df_final$flag_review)`). <!-- bullet points are a little too informal here-->
-
-
 ```{r testing}
-# Helper function to run Welch t-test and Wilcoxon rank-sum test for one outcome variable
-run_tests <- function(data, var) {
-  f  <- as.formula(paste(var, "~ URM"))
-  tt <- t.test(f, data = data)                       # Welch two-sample t-test
-  wt <- wilcox.test(f, data = data, exact = FALSE)   # Wilcoxon rank-sum
-  
-  tibble(
-    Outcome     = var,
-    n_NonURM    = sum(!is.na(data[[var]][data$URM == "Non-URM"])),
-    n_URM       = sum(!is.na(data[[var]][data$URM == "URM"])),
-    mean_NonURM = unname(tt$estimate[1]),
-    mean_URM    = unname(tt$estimate[2]),
-    diff        = unname(tt$estimate[2] - tt$estimate[1]),   # URM minus Non-URM
-    ci_low      = -tt$conf.int[2],
-    ci_high     = -tt$conf.int[1],
-    p_ttest     = tt$p.value,
-    p_wilcox    = wt$p.value
+
+# Helper function to compute medians, p25/p75 quartiles, and Wilcoxon rank-sum test for one outcome
+run_wilcoxon <- function(data, var) {
+  f  <- stats::as.formula(paste(var, "~ URM"))
+  wt <- stats::wilcox.test(f, data = data, exact = FALSE)
+
+  non_urm_vals <- data[[var]][data$URM == "Non-URM" & !is.na(data[[var]])]
+  urm_vals     <- data[[var]][data$URM == "URM"     & !is.na(data[[var]])]
+
+  tibble::tibble(
+    Outcome    = var,
+    n_NonURM   = length(non_urm_vals),
+    med_NonURM = stats::median(non_urm_vals),
+    p25_NonURM = unname(stats::quantile(non_urm_vals, probs = 0.25)),
+    p75_NonURM = unname(stats::quantile(non_urm_vals, probs = 0.75)),
+    n_URM      = length(urm_vals),
+    med_URM    = stats::median(urm_vals),
+    p25_URM    = unname(stats::quantile(urm_vals, probs = 0.25)),
+    p75_URM    = unname(stats::quantile(urm_vals, probs = 0.75)),
+    p_wilcox   = wt$p.value
   )
 }
 
 primary_vars <- c("Comm_mean", "Phys_mean")
 
 # Define main cohort and sensitivity cohort (excluding flagged students)
-datasets <- list("Main: all students"         = df_final,
-                 "Sensitivity: excl. flagged" = dplyr::filter(df_final, !flag_review))
+datasets <- list(
+  "Main: all students"         = df_final,
+  "Sensitivity: excl. flagged" = dplyr::filter(df_final, !flag_review)
+)
 
-# Run tests across both cohorts and both primary outcomes
+# Run Wilcoxon tests across both cohorts and both primary outcomes
 results <- purrr::map_dfr(names(datasets), function(nm) {
-  purrr::map_dfr(primary_vars, ~ run_tests(datasets[[nm]], .x)) |>
+  purrr::map_dfr(primary_vars, ~ run_wilcoxon(datasets[[nm]], .x)) |>
     dplyr::mutate(Analysis = nm)
 })
 
-# ---- Publication-style table ----
 # Format p-values consistently (<0.001 or 3 decimal places)
 fmt_p <- function(p) ifelse(p < 0.001, "<0.001", sprintf("%.3f", p))
 
 tab <- results |>
   dplyr::mutate(
-    Analysis = factor(Analysis,
-                      levels = c("Main: all students", "Sensitivity: excl. flagged"),
-                      labels = c("Main analysis: all students",
-                                 "Sensitivity analysis: excluding flagged students")),
-    Outcome  = dplyr::recode(Outcome, Comm_mean = "Communication",
-                      Phys_mean = "Physical Examination"),
-    NonURM   = sprintf("%.2f (%d)", mean_NonURM, n_NonURM),
-    URM      = sprintf("%.2f (%d)", mean_URM, n_URM),
-    Diff     = sprintf("%.2f (%.2f, %.2f)", diff, ci_low, ci_high),
-    p_t      = fmt_p(p_ttest),
-    p_w      = fmt_p(p_wilcox)
+    Analysis = factor(
+      Analysis,
+      levels = c("Main: all students", "Sensitivity: excl. flagged"),
+      labels = c("Main analysis: all students", "Sensitivity analysis: excluding flagged students")
+    ),
+    Outcome = dplyr::recode(
+      Outcome,
+      Comm_mean = "Communication",
+      Phys_mean = "Physical Examination"
+    ),
+    NonURM = sprintf("%.1f [%.1f, %.1f] (%d)", med_NonURM, p25_NonURM, p75_NonURM, n_NonURM),
+    URM    = sprintf("%.1f [%.1f, %.1f] (%d)", med_URM,    p25_URM,    p75_URM,    n_URM),
+    p_w    = fmt_p(p_wilcox)
   ) |>
-  dplyr::select(Analysis, Outcome, NonURM, URM, Diff, p_t, p_w)
+  dplyr::select(Analysis, Outcome, NonURM, URM, p_w)
 
-
-```
-
-<!-- Note: Mean differences (diff) are calculated as URM minus non-URM, with 95% confidence intervals (ci_low, ci_high) and two-sided unadjusted p-values from Welch two-sample t-tests (p_ttest) and Wilcoxon rank-sum tests (p_wilcox). The main analysis includes all students with available OSCE data (N=154), and the sensitivity analysis excludes 5 URM students flagged for missing multiple scores (N=149). Abbreviations: URM, underrepresented in medicine. -->
-
-
-```{r testing part 2}
 # Helper to extract a specific analysis + outcome row from results
 get_res <- function(analysis, outcome) {
   results |> dplyr::filter(Analysis == analysis, Outcome == outcome)
@@ -323,99 +337,448 @@ phys_main <- get_res("Main: all students",         "Phys_mean")
 comm_sens <- get_res("Sensitivity: excl. flagged", "Comm_mean")
 phys_sens <- get_res("Sensitivity: excl. flagged", "Phys_mean")
 
-f2 <- function(x) sprintf("%.2f", x)   # Format estimates/CIs to 2 decimal places
+f1 <- function(x) sprintf("%.1f", x)   # Format medians and p25/p75 to 1 decimal place
 fp <- function(p) sprintf("%.3f", p)   # Format p-values to 3 decimal places
-
-# Maximum absolute mean difference across primary and sensitivity analyses
-max_abs_diff <- max(abs(c(comm_main$diff, phys_main$diff, comm_sens$diff, phys_sens$diff)))
 
 ```
 
-In the full pilot cohort cohort (N = `r nrow(df_final)`; `r comm_main$n_NonURM` non-URM and `r comm_main$n_URM` URM students), mean pre-clerkship OSCE scores were high across both groups and showed minimal differences by URM status. For Communication, URM students scored slightly lower on average than non-URM students (`r f2(comm_main$mean_URM)` vs. `r f2(comm_main$mean_NonURM)`; mean difference = `r f2(comm_main$diff)`, 95% CI: `r f2(comm_main$ci_low)` to `r f2(comm_main$ci_high)`), with no statistically significant difference on either the Welch t-test (p = `r fp(comm_main$p_ttest)`) or Wilcoxon rank-sum test (p = `r fp(comm_main$p_wilcox)`). For Physical Examination, URM students also had slightly lower mean scores (`r f2(phys_main$mean_URM)` vs. `r f2(phys_main$mean_NonURM)`; mean difference = `r f2(phys_main$diff)`, 95% CI: `r f2(phys_main$ci_low)` to `r f2(phys_main$ci_high)`), which reached nominal statistical significance on the unadjusted Welch t-test (p = `r fp(phys_main$p_ttest)`) but was not statistically significant on the Wilcoxon rank-sum test (p = `r fp(phys_main$p_wilcox)`).
-
-Sensitivity analyses excluding the `r sum(df_final$flag_review)` flagged students with missing data (N = `r sum(!df_final$flag_review)`; `r comm_sens$n_URM` URM students) yielded consistent results, with small mean differences for both Communication (`r f2(comm_sens$diff)`, 95% CI: `r f2(comm_sens$ci_low)` to `r f2(comm_sens$ci_high)`; p = `r fp(comm_sens$p_ttest)`) and Physical Examination (`r f2(phys_sens$diff)`, 95% CI: `r f2(phys_sens$ci_low)` to `r f2(phys_sens$ci_high)`; p = `r fp(phys_sens$p_ttest)`). 
-
 
 ```{r results-table}
-# Format and style the primary and sensitivity results table
+# Format and style the primary and sensitivity Wilcoxon results table
 tab |>
   dplyr::select(-Analysis) |>
   knitr::kable(
-    col.names = c("Outcome", "Non-URM mean (n)", "URM mean (n)",
-                  "Mean difference (95% CI)", "Welch t-test p", "Wilcoxon p"),
-    align = c("l", "r", "r", "r", "r", "r"),
-    caption = "Table 2. Composite OSCE scores by URM status"
+    col.names = c("Outcome", "Non-URM Median [p25, p75] (n)", "URM Median [p25, p75] (n)", "Wilcoxon p"),
+    align = c("l", "r", "r", "r"),
+    caption = "Table 2. Primary composite OSCE scores by URM status (Wilcoxon rank-sum test)"
   ) |>
   kableExtra::kable_classic(full_width = FALSE, html_font = "Arial") |>
   kableExtra::pack_rows(index = table(tab$Analysis)) |>
   kableExtra::footnote(
-    general = paste0("Mean difference = URM minus Non-URM, with 95% confidence interval. ",
-                     "P-values are unadjusted for multiple comparisons. The sensitivity analysis ",
-                     "excludes the ", sum(df_final$flag_review),
-                     " students missing more than one Communication or Physical Examination score."),
+    general = paste0(
+      "Summaries are presented as median [25th percentile, 75th percentile] (n). ",
+      "P-values are from Wilcoxon rank-sum tests and are unadjusted for multiple comparisons. ",
+      "The sensitivity analysis excludes the ", sum(df_final$flag_review),
+      " students missing more than one Communication or Physical Examination score."
+    ),
     general_title = "Note: ",
     footnote_as_chunk = TRUE
   )
+
 ```
 
+
+
+Wilcoxon rank-sum tests were run for each primary outcome (Communication and Physical Examination) in the full sample (N = `r nrow(df_final)`) and excluding flagged students (N = `r sum(!df_final$flag_review)`) (Table 2).
+
+In the full cohort (N = `r nrow(df_final)`; `r comm_main$n_NonURM` non-URM and `r comm_main$n_URM` URM students), pre-clerkship OSCE composite scores were high across both groups (Table 2). For Communication, median composite scores were `r f1(comm_main$med_URM)` [`r f1(comm_main$p25_URM)`, `r f1(comm_main$p75_URM)`] for URM students and `r f1(comm_main$med_NonURM)` [`r f1(comm_main$p25_NonURM)`, `r f1(comm_main$p75_NonURM)`] for non-URM students, with no statistically significant difference on the Wilcoxon rank-sum test (p = `r fp(comm_main$p_wilcox)`). For Physical Examination, median composite scores were `r f1(phys_main$med_URM)` [`r f1(phys_main$p25_URM)`, `r f1(phys_main$p75_URM)`] for URM students and `r f1(phys_main$med_NonURM)` [`r f1(phys_main$p25_NonURM)`, `r f1(phys_main$p75_NonURM)`] for non-URM students, with no statistically significant difference on the Wilcoxon rank-sum test (p = `r fp(phys_main$p_wilcox)`).
+
+Sensitivity analyses excluding the `r sum(df_final$flag_review)` flagged students with missing data (N = `r sum(!df_final$flag_review)`; `r comm_sens$n_URM` URM students) yielded consistent results for both Communication (URM `r f1(comm_sens$med_URM)` [`r f1(comm_sens$p25_URM)`, `r f1(comm_sens$p75_URM)`] vs. non-URM `r f1(comm_sens$med_NonURM)` [`r f1(comm_sens$p25_NonURM)`, `r f1(comm_sens$p75_NonURM)`]; Wilcoxon p = `r fp(comm_sens$p_wilcox)`) and Physical Examination (URM `r f1(phys_sens$med_URM)` [`r f1(phys_sens$p25_URM)`, `r f1(phys_sens$p75_URM)`] vs. non-URM `r f1(phys_sens$med_NonURM)` [`r f1(phys_sens$p25_NonURM)`, `r f1(phys_sens$p75_NonURM)`]; Wilcoxon p = `r fp(phys_sens$p_wilcox)`) (Table 2).
 
 # Discussion 
 
-Overall, observed score differences between URM and non-URM students were less than `r ceiling(max_abs_diff)` points and sensitive to distributional assumptions and missingness, suggesting comparable pre-clerkship clinical skills performance across groups in this exploratory sample. Given the pilot nature of the study and the modest URM subgroup sample size, larger multi-cohort studies are warranted to confirm whether small differences in Physical Examination scores persist.
+Overall, OSCE composite score distributions in this pilot cohort showed evidence of non-normality, including left-skewness, lower-tail observations, and potential multiple peaks in the appendix figures, alongside modest subgroup sizes. Although a parametric t-test was initially considered, inspecting the score distributions indicated that a t-test was not the most appropriate primary method given the non-normal shape and tail behavior; consequently, the Wilcoxon rank-sum test was selected as the primary comparison. Consistent results across the main and sensitivity cohorts suggest comparable pre-clerkship clinical skills performance between URM and non-URM students in this exploratory sample, warranting larger multi-cohort studies to confirm these patterns.
 
 # Appendix
 
+## OSCE misssingness 
+
 <details>
-<summary>Click to expand: Overall Table Summary Check Before Data Manipulation</summary>
+<summary>Show post-cleaning baseline osce missingness table</summary>
 
-```{r raw table summary}
-#----Overall Table Summary-------###
-# Generate overall variable summary on raw dataset prior to filtering
-gtsummary::tbl_summary(analysisdf)
-#tbl_summary(usmle_scores_prep)
+```{r table-osce-missingness-post-cleaning}
+# OSCE missingness table
 
-#df |> select(all_of(ordered_osce), STEP1_ExamScore, STEP2CK_ExamScore) |> summary()
+# Readable labels for each OSCE component in ordered_osce
+osce_labels <- c(
+  P1FallBodySys_PhysExamScore   = "Phase 1 Fall: Body Systems - Physical Exam",
+  P1SprBates_PhysExamScore      = "Phase 1 Spring: Bates - Physical Exam",
+  P1SprBates_CommScore          = "Phase 1 Spring: Bates - Communication",
+  P1SprBates_MedDocScore        = "Phase 1 Spring: Bates - Medical Documentation",
+  P2FallRamos_PhysExamScore     = "Phase 2 Fall: Ramos - Physical Exam",
+  P2FallRamos_CommScore         = "Phase 2 Fall: Ramos - Communication",
+  P2FallRamos_OralPresScore     = "Phase 2 Fall: Ramos - Oral Presentation",
+  P2FallPayne_PhysExamScore     = "Phase 2 Fall: Payne - Physical Exam",
+  P2FallPayne_CommScore         = "Phase 2 Fall: Payne - Communication",
+  P2FallPayne_MedDocScore       = "Phase 2 Fall: Payne - Medical Documentation",
+  P2SpringHyde_PhysExamScore    = "Phase 2 Spring: Hyde - Physical Exam",
+  P2SpringHyde_CommScore        = "Phase 2 Spring: Hyde - Communication",
+  P2SpringHyde_MedDocScore      = "Phase 2 Spring: Hyde - Medical Documentation",
+  P2SpringSnelling_PhysExamScore = "Phase 2 Spring: Snelling - Physical Exam",
+  P2SpringSnelling_CommScore     = "Phase 2 Spring: Snelling - Communication",
+  P2SpringSnelling_MedDocScore   = "Phase 2 Spring: Snelling - Medical Documentation"
+)
 
-#extra summary tables for fun!
-#summary(clinical_table)
-#summary(course_grades)
+# Compute missing count and percentage for each OSCE variable
+miss_tbl <- df_excl_missing_osce_urm |>
+  dplyr::select(URM, dplyr::all_of(ordered_osce)) |>
+  dplyr::summarise(dplyr::across(
+    -URM,
+    list(
+      n_miss   = ~sum(is.na(.x)),
+      pct_miss = ~round(mean(is.na(.x)) * 100, 1)
+    )
+  )) |>
+  tidyr::pivot_longer(
+    dplyr::everything(),
+    names_to = c("variable", ".value"),
+    names_pattern = "(.*)_(n_miss|pct_miss)"
+  ) |>
+  dplyr::mutate(
+    variable = factor(variable, levels = ordered_osce),
+    component_label = dplyr::recode(as.character(variable), !!!osce_labels)
+  ) |>
+  dplyr::arrange(variable) |>
+  dplyr::select(component_label, n_miss, pct_miss)
+
+# Build caption dynamically from miss_tbl
+miss_caption <- paste0(
+  "Appendix Table A1 summarizes the missing data for each component of every individual OSCE case in the final analysis dataset, ",
+  "showing the count and percentage of missing values for various OSCE component scores and exam metrics. ",
+  "Across the listed variables, missingness ranges from ", min(miss_tbl$n_miss), " to ", max(miss_tbl$n_miss),
+  " observations, representing roughly ", min(miss_tbl$pct_miss), "% to ", max(miss_tbl$pct_miss),
+  "% of the dataset."
+)
+
+# Render publication-ready table with knitr::kable()
+miss_tbl |>
+  knitr::kable(
+    col.names = c("OSCE Component", "Missing (n)", "Missing (%)"),
+    align = c("l", "r", "r"),
+    caption = miss_caption
+  ) |>
+  kableExtra::kable_classic(full_width = FALSE, html_font = "Arial")
 ```
 
 </details>
+
+
+<details>
+<summary>Show post-cleaning baseline osce missingness per student table</summary>
+
+```{r table-osce-missingness-per-student-post-cleaning}
+# Student-level OSCE missingness table
+
+# Check OSCE missingness per student (row) to inspect patterns of missing items
+osce_missing <- df_excl_missing_osce_urm |>
+  dplyr::mutate(
+    n_osce_miss   = rowSums(is.na(dplyr::across(dplyr::all_of(ordered_osce)))),
+    pct_osce_miss = round(n_osce_miss / length(ordered_osce) * 100, 1)
+  )
+
+# Summarize distribution of total missing OSCE items across students
+all_n_osce_missing <- osce_missing |>
+  dplyr::count(n_osce_miss) |>
+  dplyr::mutate(pct = round(n / sum(n) * 100, 1)) |>
+  dplyr::arrange(n_osce_miss)
+
+# Build caption dynamically from all_n_osce_missing
+n_complete   <- max(all_n_osce_missing$n[all_n_osce_missing$n_osce_miss == 0])
+pct_complete <- max(all_n_osce_missing$pct[all_n_osce_missing$n_osce_miss == 0])
+min_miss_inc <- min(all_n_osce_missing$n_osce_miss[all_n_osce_missing$n_osce_miss > 0])
+max_miss_inc <- max(all_n_osce_missing$n_osce_miss)
+
+student_miss_caption <- paste0(
+  "Appendix Table A2 evaluates missing OSCE scores at the student level, showing that the majority of the ",
+  n_complete, " students, or (", pct_complete,
+  "%) have complete data with zero missing scores. Across the remaining students, missing OSCE counts range from ",
+  min_miss_inc, " to ", max_miss_inc, " missing items."
+)
+
+# Render publication-ready table with knitr::kable()
+all_n_osce_missing |>
+  knitr::kable(
+    col.names = c("Missing OSCE Items per Student", "Students (n)", "Percentage (%)"),
+    align = c("r", "r", "r"),
+    caption = student_miss_caption
+  ) |>
+  kableExtra::kable_classic(full_width = FALSE, html_font = "Arial")
+```
+
+</details>
+
 
 ## Students flagged for review
 
 Students missing more than one score in Communication or Physical Examination were flagged for review.
 
 ```{r flagged students table}
-# df_final <- df_final |>
-#   mutate(flag_review = Comm_n_miss > 1 | Phys_n_miss > 1)
-
-#df_final |> count(flag_review, URM)
-
-# Display IDs, URM status, missing counts, and composite scores for flagged students
-df_final |>
+# Flagged students table (missing > 1 score in Communication or Physical Examination)
+flagged_tbl <- df_final |>
   dplyr::filter(flag_review) |>
-  dplyr::select(ResearchID, URM, Comm_n_miss, Phys_n_miss, Comm_mean, Phys_mean) |>
-  knitr::kable() |>
-  kableExtra::kable_styling(font_size = 11)
+  dplyr::arrange(URM, dplyr::desc(Comm_n_miss + Phys_n_miss), ResearchID) |>
+  dplyr::mutate(
+    Comm_fmt = ifelse(is.na(Comm_mean), "NA", sprintf("%.1f", Comm_mean)),
+    Phys_fmt = ifelse(is.na(Phys_mean), "NA", sprintf("%.1f", Phys_mean))
+  ) |>
+  dplyr::select(
+    ResearchID,
+    URM,
+    Comm_n_miss,
+    Phys_n_miss,
+    Comm_fmt,
+    Phys_fmt
+  )
+
+flagged_caption <- paste0(
+  "Appendix Table A3. Students Flagged for Review Due to Missing Primary OSCE Scores (n = ",
+  nrow(flagged_tbl),
+  ")"
+)
+
+flagged_tbl |>
+  knitr::kable(
+    col.names = c(
+      "Student ID",
+      "URM Status",
+      "Communication Missing (n)",
+      "Physical Exam Missing (n)",
+      "Communication Composite",
+      "Physical Exam Composite"
+    ),
+    align = c("l", "l", "r", "r", "r", "r"),
+    caption = flagged_caption
+  ) |>
+  kableExtra::kable_classic(full_width = FALSE, html_font = "Arial") |>
+  kableExtra::kable_styling(font_size = 11) |>
+  kableExtra::footnote(
+    general = "Students missing more than one item in Communication or Physical Examination were flagged for review, retained in the main analysis, and excluded in the sensitivity analysis.",
+    general_title = "Note: ",
+    footnote_as_chunk = TRUE
+  )
 ```
+
 
 A total of `r sum(df_final$flag_review)` students (all in the group shown above) were flagged. They were kept in the main analysis and removed in the sensitivity analysis.
 
 <details>
 <summary>Click to expand: Closer look at the individuals that are missing 2, 3, 6, 7, and 10 OSCE scores </summary>
 
-```{r closer look at flagged students}
+```{r  closer look at flagged students}
 # Closer look at the individuals that are missing 2, 3, 6, 7, and 10 OSCE scores
+# Compact labels for all ordered_osce columns so wide item-level tables stay readable
+osce_col_labels <- c(
+  P1FallBodySys_PhysExamScore   = "P1 Fall BodySys: Phys",
+  P1SprBates_PhysExamScore      = "P1 Spr Bates: Phys",
+  P1SprBates_CommScore          = "P1 Spr Bates: Comm",
+  P1SprBates_MedDocScore        = "P1 Spr Bates: MedDoc",
+  P2FallRamos_PhysExamScore     = "P2 Fall Ramos: Phys",
+  P2FallRamos_CommScore         = "P2 Fall Ramos: Comm",
+  P2FallRamos_OralPresScore     = "P2 Fall Ramos: Oral",
+  P2FallPayne_PhysExamScore     = "P2 Fall Payne: Phys",
+  P2FallPayne_CommScore         = "P2 Fall Payne: Comm",
+  P2FallPayne_MedDocScore       = "P2 Fall Payne: MedDoc",
+  P2SpringHyde_PhysExamScore    = "P2 Spr Hyde: Phys",
+  P2SpringHyde_CommScore        = "P2 Spr Hyde: Comm",
+  P2SpringHyde_MedDocScore      = "P2 Spr Hyde: MedDoc",
+  P2SpringSnelling_PhysExamScore = "P2 Spr Snelling: Phys",
+  P2SpringSnelling_CommScore     = "P2 Spr Snelling: Comm",
+  P2SpringSnelling_MedDocScore   = "P2 Spr Snelling: MedDoc"
+)
 
-osce_missing %>%
-  dplyr::filter(n_osce_miss %in% c(2, 3, 6, 7, 10)) %>%
-  dplyr::select(ResearchID, URM, n_osce_miss, dplyr::all_of(ordered_osce)) %>%
-  dplyr::arrange(desc(n_osce_miss)) %>%
-  knitr::kable() %>%
-  kableExtra::kable_styling(font_size = 11) %>%
+closer_look_tbl <- osce_missing |>
+  dplyr::filter(n_osce_miss %in% c(2, 3, 6, 7, 10)) |>
+  dplyr::select(ResearchID, URM, n_osce_miss, dplyr::all_of(ordered_osce)) |>
+  dplyr::arrange(dplyr::desc(n_osce_miss), URM, ResearchID) |>
+  dplyr::mutate(
+    dplyr::across(
+      dplyr::all_of(ordered_osce),
+      ~ ifelse(is.na(.x), "Missing", sprintf("%.1f", .x))
+    )
+  )
+
+closer_look_caption <- paste0(
+  "Appendix Table A4. Item-Level OSCE Scores for Students Missing 2, 3, 6, 7, or 10 OSCE Items (n = ",
+  nrow(closer_look_tbl),
+  ")"
+)
+
+closer_look_tbl |>
+  knitr::kable(
+    col.names = c(
+      "Student ID",
+      "URM Status",
+      "Total Missing OSCE Items",
+      unname(osce_col_labels[ordered_osce])
+    ),
+    align = c("l", "l", "r", rep("r", length(ordered_osce))),
+    caption = closer_look_caption
+  ) |>
+  kableExtra::kable_classic(full_width = FALSE, html_font = "Arial") |>
+  kableExtra::kable_styling(font_size = 11) |>
+  kableExtra::footnote(
+    general = "Values show individual pre-clerkship OSCE component scores (formatted to one decimal place) or 'Missing' where a score was not recorded.",
+    general_title = "Note: ",
+    footnote_as_chunk = TRUE
+  ) |>
   kableExtra::scroll_box(width = "100%")
 ```
 
 </details> 
+
+
+
+
+
+## Additional Figures 2-4 and Appendix Table 5
+
+```{r primary-composites-prep}
+# Reshape student-level primary composite scores into long format for distribution plots
+df_primary_long <- df_final |>
+  dplyr::filter(URM %in% c("Non-URM", "URM")) |>
+  dplyr::select(URM, Comm_mean, Phys_mean) |>
+  tidyr::pivot_longer(
+    cols = c(Comm_mean, Phys_mean),
+    names_to = "Outcome",
+    values_to = "Composite_Score"
+  ) |>
+  dplyr::mutate(
+    Outcome = dplyr::recode(
+      Outcome,
+      Comm_mean = "Communication (composite)",
+      Phys_mean = "Physical Exam (composite)"
+    )
+  )
+
+```
+
+```{r primary-composite-histogram-figure-2}
+# Histogram of student-level primary composite scores by URM status
+df_primary_long |>
+  dplyr::filter(!is.na(Composite_Score)) |>
+  ggplot2::ggplot(ggplot2::aes(x = Composite_Score, fill = URM)) +
+  ggplot2::geom_histogram(binwidth = 2.5, position = "identity", alpha = 0.5) +
+  ggplot2::facet_wrap(~ Outcome, scales = "free_y") +
+  ggplot2::theme_minimal() +
+  ggplot2::labs(
+    title = stringr::str_wrap("Figure 2: Student-Level Primary OSCE Score Histograms by URM Status"),
+    x = "Composite score",
+    y = "Number of students",
+    fill = "URM Status"
+  )
+
+```
+
+```{r primary-composite-density-figure-3}
+# Density plot of student-level primary composite scores by URM status
+df_primary_long |>
+  dplyr::filter(!is.na(Composite_Score)) |>
+  ggplot2::ggplot(ggplot2::aes(x = Composite_Score, fill = URM, color = URM)) +
+  ggplot2::geom_density(alpha = 0.35, adjust = 1) +
+  ggplot2::facet_wrap(~ Outcome, scales = "free_y") +
+  ggplot2::theme_minimal() +
+  ggplot2::labs(
+    title = stringr::str_wrap("Figure 3: Student-Level Primary OSCE Score Density Plots by URM Status"),
+    x = "Composite score",
+    y = "Density",
+    fill = "URM Status",
+    color = "URM Status"
+  )
+
+```
+
+```{r primary-composite-violin-figure-4}
+# Violin plot of student-level primary composite scores by URM status
+df_primary_long |>
+  dplyr::filter(!is.na(Composite_Score)) |>
+  ggplot2::ggplot(ggplot2::aes(x = URM, y = Composite_Score, fill = URM)) +
+  ggplot2::geom_violin(alpha = 0.7, trim = FALSE) +
+  ggplot2::facet_wrap(~ Outcome, scales = "free_y") +
+  ggplot2::theme_minimal() +
+  ggplot2::labs(
+    title = stringr::str_wrap("Figure 4: Student-Level Primary OSCE Score Violin Plots by URM Status"),
+    x = NULL,
+    y = "Composite score"
+  ) +
+  ggplot2::theme(legend.position = "none")
+
+```
+
+```{r table-5-all-osce}
+# Recode gender factor labels for summary display
+table1_df <- df_final |>
+  dplyr::mutate(
+    gender = factor(gender, levels = c("M", "F", "D"), labels = c("Male", "Female", "unknown")),
+    gender = droplevels(gender)
+  )
+
+# Helper to format continuous variables as Median [p25, p75]
+fmt_med_p25_p75 <- function(x) {
+  x_clean <- x[!is.na(x)]
+  if (length(x_clean) == 0) return("NA")
+  q <- stats::quantile(x_clean, probs = c(0.25, 0.50, 0.75), names = FALSE)
+  sprintf("%.1f [%.1f, %.1f]", q[2], q[1], q[3])
+}
+
+# Helper to format categorical counts as n (%)
+fmt_n_pct <- function(x, level_val) {
+  n_grp <- sum(!is.na(x))
+  n_lvl <- sum(x == level_val, na.rm = TRUE)
+  pct   <- if (n_grp > 0) round(n_lvl / n_grp * 100, 1) else 0
+  sprintf("%d (%.1f%%)", n_lvl, pct)
+}
+
+# Sample size row
+n_row <- tibble::tibble(
+  Characteristic = "Total Students (n)",
+  Overall        = as.character(nrow(table1_df)),
+  `Non-URM`      = as.character(sum(table1_df$URM == "Non-URM", na.rm = TRUE)),
+  URM            = as.character(sum(table1_df$URM == "URM", na.rm = TRUE))
+)
+
+# Gender rows
+gender_rows <- purrr::map_dfr(levels(table1_df$gender), function(g_lvl) {
+  tibble::tibble(
+    Characteristic = paste0("Gender: ", g_lvl),
+    Overall        = fmt_n_pct(table1_df$gender, g_lvl),
+    `Non-URM`      = fmt_n_pct(table1_df$gender[table1_df$URM == "Non-URM"], g_lvl),
+    URM            = fmt_n_pct(table1_df$gender[table1_df$URM == "URM"], g_lvl)
+  )
+})
+
+# All continuous rows (USMLE scores, primary OSCE composites, and additional OSCE composites)
+cont_map <- tibble::tribble(
+  ~var_name,           ~Characteristic,
+  "STEP1_ExamScore",   "USMLE Step 1",
+  "STEP2CK_ExamScore", "USMLE Step 2 CK",
+  "Comm_mean",         "OSCE Communication (composite)",
+  "Phys_mean",         "OSCE Physical Exam (composite)",
+  "MedDoc_mean",       "OSCE Medical Documentation (composite)",
+  "Oral_mean",         "OSCE Oral Presentation (Ramos only)"
+)
+
+cont_rows <- purrr::map_dfr(seq_len(nrow(cont_map)), function(i) {
+  v   <- cont_map$var_name[i]
+  lbl <- cont_map$Characteristic[i]
+  tibble::tibble(
+    Characteristic = lbl,
+    Overall        = fmt_med_p25_p75(table1_df[[v]]),
+    `Non-URM`      = fmt_med_p25_p75(table1_df[[v]][table1_df$URM == "Non-URM"]),
+    URM            = fmt_med_p25_p75(table1_df[[v]][table1_df$URM == "URM"])
+  )
+})
+
+tbl3_full <- dplyr::bind_rows(n_row, gender_rows, cont_rows)
+
+tbl3_caption <- paste0(
+  "Appendix Table A5. Baseline Participant Characteristics, USMLE Scores, and All Pre-Clerkship OSCE Composites (N = ",
+  nrow(df_final),
+  ")"
+)
+
+# Render full table using kable()
+tbl3_full |>
+  knitr::kable(
+    col.names = c("Characteristic", "Overall", "Non-URM", "URM"),
+    align = c("l", "r", "r", "r"),
+    caption = tbl3_caption
+  ) |>
+  kableExtra::kable_classic(full_width = FALSE, html_font = "Arial") |>
+  kableExtra::footnote(
+    general = "Continuous variables are presented as median [p25, p75]; categorical variables are presented as n (%).",
+    general_title = "Note: ",
+    footnote_as_chunk = TRUE
+  )
+```
+
+
